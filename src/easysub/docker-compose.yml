@@ -1,0 +1,123 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # EasySub v2.1.2 is a self-hosted
+    # subscription and renewal manager:
+    # track recurring subscriptions, SIM
+    # keep-alive plans, trials, cancel-by
+    # dates and payment-card expiry, with
+    # multi-currency amounts and renewal
+    # reminders over 14 channels. Packaged
+    # unmodified from the upstream
+    # author's Docker Hub image
+    # suyijun8182/easysub:v2.1.2, version-
+    # pinned for amd64 and arm64
+    # (verified from the Docker Hub API),
+    # not latest. One container with an
+    # embedded SQLite database
+    # (EASYSUB_DB=sqlite); no external
+    # database or service is required.
+    # Licence: MIT (upstream LICENSE
+    # bundled verbatim as upstream-
+    # LICENSE.txt); EasySub is developed
+    # by the EasySub Contributors and
+    # trademarks belong to their owners.
+    # Authentication: there is no default
+    # or fixed credential. Open
+    # http://<NAS>:18688/ and register
+    # promptly on your trusted LAN; the
+    # first account registered becomes
+    # the administrator (verified: a
+    # default admin login is refused).
+    # This package sets
+    # REQUIRE_ADMIN_APPROVAL=true, so
+    # later sign-ups stay pending and
+    # cannot log in until the
+    # administrator approves them
+    # (verified). The JWT signing key is
+    # generated on first start and stored
+    # with mode 600 in the appdata
+    # folder. This package serves plain
+    # HTTP with no TLS, so keep it on
+    # your LAN and never forward the
+    # port directly to the internet; use
+    # a TLS-terminating reverse proxy for
+    # remote access.
+    # Third-party API disclosure:
+    # EasySub fetches public exchange
+    # rates from open.er-api.com for
+    # currency conversion, sending only
+    # the base currency requested.
+    # Notification channels (Telegram,
+    # Feishu, QQ, Bark, email/SMTP,
+    # Pushplus, ServerChan, WeCom,
+    # DingTalk, Discord, Slack, ntfy,
+    # Gotify and custom webhooks) are
+    # off until you configure them; only
+    # then does it send reminder text
+    # and the credentials, tokens or
+    # webhook URLs you entered to that
+    # service. When you add an icon by
+    # domain it fetches a favicon from
+    # www.google.com, and importing an
+    # icon from a URL fetches that URL.
+    image: suyijun8182/easysub:v2.1.2
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # One appdata folder holds all state:
+    # the SQLite database, the generated
+    # JWT key (mode 600), the database
+    # config, uploaded icons and backups.
+    # Deleting the app removes
+    # everything; back up this folder or
+    # use the in-app export.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__:/app/data
+    # Web interface: http://<NAS>:18688/
+    # (port 8000 inside the container),
+    # health at /api/health. Plain HTTP
+    # on your LAN (see the warning
+    # above); no other port is published.
+    ports:
+      - "18688:8000"
+    # EASYSUB_DB=sqlite selects the
+    # embedded SQLite database and skips
+    # the MySQL setup wizard.
+    # REQUIRE_ADMIN_APPROVAL=true keeps
+    # later sign-ups pending until the
+    # administrator approves them; it
+    # does not block the first account.
+    # No credential, JWT key or API key
+    # is packaged; the JWT key is
+    # generated on first start inside
+    # the appdata folder.
+    environment:
+      - EASYSUB_DB=sqlite
+      - REQUIRE_ADMIN_APPROVAL=true
+    # Explicit unprivileged user: the app
+    # only reads its own program files
+    # and writes the appdata folder
+    # mounted at /app/data, so no root,
+    # privileged mode, host networking
+    # or device access is needed.
+    user: "1000:1000"
+    # Healthcheck probes the upstream
+    # /api/health endpoint with the
+    # Python runtime already in the
+    # image (the image ships no curl or
+    # wget) and requires the database to
+    # report configured. Verified live
+    # to return HTTP 200 with
+    # configured=true and version 2.1.2.
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,json,sys; d=json.load(urllib.request.urlopen('http://127.0.0.1:8000/api/health',timeout=5)); sys.exit(0 if d.get('status')=='ok' and d.get('configured') else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+x-app-meta:
+  web:
+    port: 18688
+    protocol: http
